@@ -44,7 +44,7 @@ install_k3s() {
     chown "$k8s_user" "$kubeconfig_path"
     chmod 600 "$kubeconfig_path"
 
-    log_with_verbose_check "$debug" debug "k3s kubeconfig copied to $kubeconfig_path"
+    log_debug "k3s kubeconfig copied to $kubeconfig_path"
 
     # Increase inotify and file-descriptor limits so Java/Spring-Boot pods (zeebe,
     # bulk-processor, etc.) don't hit "too many open files" / fsnotify errors.

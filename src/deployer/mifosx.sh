@@ -57,6 +57,7 @@ check_mifosx_images() {
 #   $2 - (Optional) Timeout in seconds to wait for the fineract-server pod to be ready. Default is 600 seconds.
 #------------------------------------------------------------------------------
 deploy_mifosx_from_yaml() {
+    log_func_start
     local manifests_dir="$1"
     local timeout_secs="${2:-600}"
 
@@ -64,7 +65,9 @@ deploy_mifosx_from_yaml() {
 
     if is_app_running "$MIFOSX_NAMESPACE"; then
       if [[ "$redeploy" == "false" ]]; then
-        echo "    MifosX already deployed — skipping."
+        log_step "MifosX already deployed"
+        log_skipped
+        log_func_end 0
         return
       fi
     fi
@@ -106,6 +109,7 @@ deploy_mifosx_from_yaml() {
     wait_for_fineract_api_ready || return 1
 
     log_banner "MifosX Deployed"
+    log_func_end 0
 }
 
 #------------------------------------------------------------------------------
@@ -159,14 +163,14 @@ wait_for_fineract_api_ready() {
           "${base_url}/paymenttypes" 2>/dev/null)
 
         if [[ "$paymenttypes_body" =~ ^\[ && "$paymenttypes_body" != "[]" ]]; then
-          log_with_verbose_check "$debug" "$DEBUG" "Tenant '${tenant}' ready (${elapsed}s elapsed)"
+          log_debug "Tenant '${tenant}' ready (${elapsed}s elapsed)"
           ready=true
           break
         else
-          log_with_verbose_check "$debug" "$DEBUG" "Tenant '${tenant}' schema ready, seed data pending (${elapsed}s/${timeout}s)"
+          log_debug "Tenant '${tenant}' schema ready, seed data pending (${elapsed}s/${timeout}s)"
         fi
       else
-        log_with_verbose_check "$debug" "$DEBUG" "Tenant '${tenant}' schema not ready — HTTP ${clients_code:-000} (${elapsed}s/${timeout}s)"
+        log_debug "Tenant '${tenant}' schema not ready — HTTP ${clients_code:-000} (${elapsed}s/${timeout}s)"
       fi
 
       sleep "$retry_interval"
@@ -220,7 +224,7 @@ generate_mifosx_and_vnext_data() {
     else
       elapsed=$(( $(date +%s) - start_time ))
       if [[ $elapsed -lt $timeout ]]; then
-        log_with_verbose_check "$debug" "$DEBUG" "vNext or MifosX not running — retrying in ${recheck_time}s (${elapsed}s/${timeout}s)"
+        log_debug "vNext or MifosX not running — retrying in ${recheck_time}s (${elapsed}s/${timeout}s)"
         sleep $recheck_time
         elapsed=$(( $(date +%s) - start_time ))
       fi

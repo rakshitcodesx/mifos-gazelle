@@ -12,20 +12,20 @@ is_app_running() {
     
     # Validate inputs
     [[ -z "$namespace" ]] && {
-        log_with_verbose_check "$debug" error "Namespace missing: namespace=$namespace"
+        log_error "Namespace missing: namespace=$namespace"
         return 1
     }
     
     # Debug: Print namespace and minimum pods
-    log_with_verbose_check "$debug" debug "Checking for at least $min_pods pods, all Ready, in namespace $namespace"
+    log_debug "Checking for at least $min_pods pods, all Ready, in namespace $namespace"
     
     # Check if namespace exists
     local namespace_check
     namespace_check=$(kubectl get namespace "$namespace" -o name 2>/dev/null)
     local namespace_exit_code=$?
-    log_with_verbose_check "$debug" debug "Namespace check exit code: $namespace_exit_code, output: [$namespace_check]"
+    log_debug "Namespace check exit code: $namespace_exit_code, output: [$namespace_check]"
     [[ $namespace_exit_code -ne 0 ]] && {
-        log_with_verbose_check "$debug" error "Namespace $namespace does not exist or is inaccessible"
+        log_error "Namespace $namespace does not exist or is inaccessible"
         return 1
     }
     
@@ -45,22 +45,22 @@ is_app_running() {
     ready_count=$(echo "$pod_list" | awk '{split($2,a,"/"); if(a[1]==a[2] && a[1]>0) print}' | grep -c '^')
 
     # Debug: Print kubectl exit code, pod list, total pods, and ready count
-    log_with_verbose_check "$debug" debug "kubectl exit code: $exit_code, pod list: [$pod_list], total pods: $total_pods, ready pods: $ready_count"
+    log_debug "kubectl exit code: $exit_code, pod list: [$pod_list], total pods: $total_pods, ready pods: $ready_count"
 
-    log_with_verbose_check "$debug" "$DEBUG" "is_app_running($namespace): total_pods=$total_pods, ready_count=$ready_count, min_pods=$min_pods"
+    log_debug "is_app_running($namespace): total_pods=$total_pods, ready_count=$ready_count, min_pods=$min_pods"
     
     # Check if command failed
     [[ $exit_code -ne 0 ]] && {
-        log_with_verbose_check "$debug" error "Failed to retrieve pods in namespace $namespace"
+        log_error "Failed to retrieve pods in namespace $namespace"
         return 1
     }
     
     # Check if there are enough pods and all are Ready
     if [[ $total_pods -ge $min_pods && $ready_count -ge $min_pods ]]; then
-        log_with_verbose_check "$debug" debug "Found $total_pods pods, all Ready, in namespace $namespace, meeting minimum of $min_pods"
+        log_debug "Found $total_pods pods, all Ready, in namespace $namespace, meeting minimum of $min_pods"
         return 0
     else
-        log_with_verbose_check "$debug" debug "Check failed: $total_pods pods, $ready_count Ready, in namespace $namespace (requires at least $min_pods pods, all Ready)"
+        log_debug "Check failed: $total_pods pods, $ready_count Ready, in namespace $namespace (requires at least $min_pods pods, all Ready)"
         return 1
     fi
 } # end of is_app_running
@@ -86,11 +86,11 @@ wait_for_pods_ready() {
 
         if [ -z "$not_ready" ]; then
             stable_count=$((stable_count + 1))
-            log_with_verbose_check "$debug" "$DEBUG" "All pods ready — stable count: $stable_count/3"
+            log_debug "All pods ready — stable count: $stable_count/3"
             [ "$stable_count" -ge 3 ] && break
         else
             stable_count=0
-            log_with_verbose_check "$debug" "$DEBUG" "Some pods not ready — waiting ${interval}s..."
+            log_debug "Some pods not ready — waiting ${interval}s..."
         fi
 
         sleep "$interval"
@@ -208,7 +208,7 @@ create_ingress_secret() {
     fi
 
     log_step "Creating TLS secret '$secret_name' ($((index-1)) SANs) "
-    log_with_verbose_check "$debug" "$DEBUG" "SANs:\n$san_config"
+    log_debug "SANs:\n$san_config"
 
     # Generate private key
     openssl genrsa -out "$key_dir/$primary_domain.key" 2048 >/dev/null 2>&1
@@ -487,7 +487,7 @@ apply_domain_to_file() {
     update_fqdn "$file" "mifos.gazelle.localhost" "$new_domain"
     update_fqdn "$file" "mifos.gazelle.local" "$new_domain"
     if [ -n "$prev_domain" ] && [ "$prev_domain" != "$new_domain" ]; then
-        log_with_verbose_check "$debug" "$DEBUG" "Also replacing previous domain '$prev_domain' → '$new_domain' in $(basename "$file")"
+        log_debug "Also replacing previous domain '$prev_domain' → '$new_domain' in $(basename "$file")"
         update_fqdn "$file" "$prev_domain" "$new_domain"
     fi
 }
@@ -508,7 +508,7 @@ apply_domain_to_dir() {
     update_fqdn_batch "$directory" "mifos.gazelle.localhost" "$new_domain"
     update_fqdn_batch "$directory" "mifos.gazelle.local" "$new_domain"
     if [ -n "$prev_domain" ] && [ "$prev_domain" != "$new_domain" ]; then
-        log_with_verbose_check "$debug" "$DEBUG" "Also replacing previous domain '$prev_domain' → '$new_domain' in $directory"
+        log_debug "Also replacing previous domain '$prev_domain' → '$new_domain' in $directory"
         update_fqdn_batch "$directory" "$prev_domain" "$new_domain"
     fi
 }
@@ -524,7 +524,7 @@ ensure_helm_dependencies() {
   local chartName
   chartName=$(basename "$chartPath")
   
-  log_with_verbose_check "$debug" "$DEBUG" "Ensuring helm dependencies for $chartName"
+  log_debug "Ensuring helm dependencies for $chartName"
 
   if [[ -f "$chartPath/Chart.lock" && -s "$chartPath/Chart.lock" ]]; then
     local expected actual
@@ -533,7 +533,7 @@ ensure_helm_dependencies() {
 
     if [[ $actual -ge $expected && $expected -gt 0 ]]; then
       # All dependencies already present — nothing to do
-      log_with_verbose_check "$debug" "$DEBUG" "helm dependencies for $chartName already present ($actual/$expected), skipping fetch"
+      log_debug "helm dependencies for $chartName already present ($actual/$expected), skipping fetch"
       return 0
     fi
   fi
@@ -541,9 +541,9 @@ ensure_helm_dependencies() {
   # Dependencies missing — run helm dep update as the invoking user directly
   # (not via run_as_user/su) so that credential helpers and PATH work correctly
   if ! (cd "$chartPath" && helm dep update); then
-    log_with_level "$ERROR" "helm dependency fetch failed for '$chartName'."
-    log_with_level "$ERROR" "Try running manually as your normal user:"
-    log_with_level "$ERROR" "  cd $chartPath && helm dep update"
+    log_error "helm dependency fetch failed for '$chartName'."
+    log_error "Try running manually as your normal user:"
+    log_error "  cd $chartPath && helm dep update"
     exit 1
   fi
 }

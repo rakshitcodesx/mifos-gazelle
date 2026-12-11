@@ -11,20 +11,22 @@ source "$RUN_DIR/src/environmentSetup/multinode.sh" || { echo "FATAL: Could not 
 # Description: Installs required operating system packages if they are not already installed.
 #------------------------------------------------------------------------------
 install_os_prerequisites() {
+    log_func_start
     log_step "Check & install operating system packages"
     if [[ "$(uname -s)" == "Darwin" ]]; then
         ensure_homebrew
         if ! command -v jq &>/dev/null; then
-            log_with_verbose_check "$debug" debug "jq is not installed. Installing via brew..."
+            log_debug "jq is not installed. Installing via brew..."
             run_brew install jq >/dev/null 2>&1
         else
-            log_with_verbose_check "$debug" debug "jq is already installed\n"
+            log_debug "jq is already installed"
         fi
         log_ok
+        log_func_end 0
         return 0
     fi
     if ! command -v docker &> /dev/null; then
-        log_with_verbose_check "$debug" debug "Docker is not installed. Installing Docker..."
+        log_debug "Docker is not installed. Installing Docker..."
         apt update >> /dev/null 2>&1
         apt install -y apt-transport-https ca-certificates curl software-properties-common >> /dev/null 2>&1
         curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg >> /dev/null 2>&1
@@ -32,39 +34,36 @@ install_os_prerequisites() {
         apt update >> /dev/null 2>&1
         apt install -y docker-ce docker-ce-cli containerd.io >> /dev/null 2>&1
         usermod -aG docker "$k8s_user"
-        log_ok
     else
-        log_with_verbose_check "$debug" debug "Docker is already installed.\n"
+        log_debug "Docker is already installed."
     fi
     if ! command -v nc &> /dev/null; then
-        log_with_verbose_check "$debug" debug "nc (netcat) is not installed. Installing..."
+        log_debug "nc (netcat) is not installed. Installing..."
         apt-get update >> /dev/null 2>&1
         apt-get install -y netcat >> /dev/null 2>&1
-        log_ok
     else
-        log_with_verbose_check "$debug" debug "nc (netcat) is already installed.\n"
+        log_debug "nc (netcat) is already installed."
     fi
     if ! command -v jq &> /dev/null; then
-        log_with_verbose_check "$debug" debug "jq is not installed. Installing ..."
+        log_debug "jq is not installed. Installing..."
         apt-get update >> /dev/null 2>&1
         apt-get -y install jq >> /dev/null 2>&1
-        log_ok
     else
-        log_with_verbose_check "$debug" debug "jq is already installed\n"
+        log_debug "jq is already installed"
     fi
     # Install Python venv + pip -- ensurepip (needed by `python3 -m venv`) ships in the versioned python3.X-venv pkg, not base python3; without it setup aborts before k3s. Metapackages + derived versioned pkg cover both Ubuntu 22.04 and 24.04.
     if ! python3 -c "import ensurepip" >/dev/null 2>&1 || ! command -v pip3 &> /dev/null; then
-        log_with_verbose_check "$debug" debug "Python venv/pip support is missing. Installing..."
+        log_debug "Python venv/pip support is missing. Installing..."
         local py_ver
         py_ver="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null)"
         apt-get update >> /dev/null 2>&1
         apt-get install -y python3-venv python3-pip >> /dev/null 2>&1
         [[ -n "$py_ver" ]] && apt-get install -y "python${py_ver}-venv" >> /dev/null 2>&1
-        log_ok
     else
-        log_with_verbose_check "$debug" debug "Python venv/pip support already present.\n"
+        log_debug "Python venv/pip support already present."
     fi
     log_ok
+    log_func_end 0
 }
 
 #------------------------------------------------------------------------------
@@ -390,7 +389,7 @@ is_cluster_accessible() {
     local ready_nodes=$(su - "$k8s_user" -c "$k8s_user_cmd" | grep -c " Ready ")    
     if [[ "$ready_nodes" -eq 0 ]]; then
         # This means we could access the cluster, but no nodes are reported as Ready.
-        log_with_verbose_check "$debug" info "Kubernetes cluster is reachable, but zero nodes are in the 'Ready' state."
+        log_debug "Kubernetes cluster is reachable, but zero nodes are in the 'Ready' state."
         return 1
     fi
     return 0
@@ -401,6 +400,7 @@ is_cluster_accessible() {
 #              Assumes the cluster already has an ingress controller installed.
 #------------------------------------------------------------------------------
 env_setup_remote_cluster() {
+    log_func_start
     if ! is_cluster_accessible; then
         log_error "Remote kubernetes cluster is NOT accessible. Please check your KUBECONFIG and network connectivity."
         exit 1

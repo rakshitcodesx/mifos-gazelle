@@ -387,9 +387,10 @@ cleanup() {
 }
 
 deploy_mastercard() {
+    log_func_start
     log_section "Deploying Mastercard CBS"
     check_prerequisites
-    log_with_verbose_check "$debug" "$DEBUG" "Namespace: $MASTERCARD_NAMESPACE"
+    log_debug "Namespace: $MASTERCARD_NAMESPACE"
 
     log_step "Creating namespace $MASTERCARD_NAMESPACE"
     create_namespace

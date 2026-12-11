@@ -68,22 +68,39 @@ install_crudini() {
 
 #------------------------------------------------------------------------------
 # Function : setup_logging
-# Description: If logging=true in config.ini, tees all subsequent stdout+stderr
-#              to /tmp/gazelle-YYYYMMDD-HHMM.log. Uses grep rather than crudini
-#              because crudini may not be installed yet when this is called.
+# Description: Syncs LOG_LEVEL from config.ini (or debug=true) and, if
+#              logging=true in config.ini, tees all subsequent stdout+stderr
+#              to /tmp/gazelle-YYYYMMDD-HHMM.log with ANSI colors stripped.
+#              Uses grep rather than crudini because crudini may not be
+#              installed yet when this is called.
 #              Must be called before welcome() to capture the full run.
 # Parameters:
 #   $1 - Path to config.ini
 #------------------------------------------------------------------------------
 setup_logging() {
     local config="$1"
-    local log_enabled
+    local log_enabled cfg_log_level
     log_enabled=$(grep -E '^\s*logging\s*=' "$config" 2>/dev/null | tail -1 \
         | awk -F'=' '{print $2}' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+    cfg_log_level=$(grep -E '^\s*log_level\s*=' "$config" 2>/dev/null | tail -1 \
+        | awk -F'=' '{print $2}' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+
+    if [[ "${debug:-false}" == "true" ]]; then
+        set_log_level "debug"
+    elif [[ -n "$cfg_log_level" ]]; then
+        set_log_level "$cfg_log_level" || set_log_level "info"
+    else
+        set_log_level "info"
+    fi
+
     if [[ "$log_enabled" == "true" ]]; then
         GAZELLE_LOG="/tmp/gazelle-$(date +%Y%m%d-%H%M).log"
         export GAZELLE_LOG
-        exec > >(tee -a "$GAZELLE_LOG") 2>&1
+        local sed_unbuf="-u"
+        if [[ "$(uname -s)" == "Darwin" ]]; then
+            sed_unbuf="-l"
+        fi
+        exec > >(tee >(sed "$sed_unbuf" -E $'s/\033\\[[0-9;]*[[:alpha:]]//g' >> "$GAZELLE_LOG")) 2>&1
         echo "  Log: $GAZELLE_LOG"
         echo
     fi
@@ -564,6 +581,7 @@ main() {
         log_with_level "$INFO" "CLI apps converted to space-separated: $apps"
     fi
     if [[ -n "${cmd_args_map["debug"]}" ]]; then debug="${cmd_args_map["debug"]}"; fi
+    if [[ "$debug" == "true" ]]; then set_log_level "debug"; fi
     if [[ -n "${cmd_args_map["redeploy"]}" ]]; then redeploy="${cmd_args_map["redeploy"]}"; fi
     if [[ -n "${cmd_args_map["environment"]}" ]]; then environment="${cmd_args_map["environment"]}"; fi
 

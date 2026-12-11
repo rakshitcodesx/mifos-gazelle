@@ -42,6 +42,7 @@ _openg2p_check_arch() {
 #              as its own helm release into the openg2p namespace on GAZELLE_DOMAIN.
 #------------------------------------------------------------------------------
 deploy_openg2p() {
+  log_func_start
   log_section "Deploying OpenG2P"
 
   # With every module off there is nothing to install, so return before creating
@@ -49,15 +50,18 @@ deploy_openg2p() {
   # namespace behind and printed a "Deployed" banner listing no modules.
   if ! _openg2p_any_module_enabled; then
     log_skipped "No OpenG2P module enabled in config.ini [openg2p] — skipping"
+    log_func_end 0
     return 0
   fi
 
   # Bail early on ARM rather than fail mid-deploy.
-  _openg2p_check_arch || return 1
+  _openg2p_check_arch || { log_func_end 1; return 1; }
 
   if is_app_running "$OPENG2P_NAMESPACE"; then
     if [[ "$redeploy" == "false" ]]; then
-      echo "    OpenG2P already deployed — skipping."
+      log_step "OpenG2P already deployed"
+      log_skipped
+      log_func_end 0
       return 0
     fi
   fi

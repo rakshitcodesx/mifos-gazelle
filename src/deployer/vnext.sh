@@ -6,11 +6,14 @@
 # Description: Deploys Mojaloop vNext using Kubernetes manifests.
 #------------------------------------------------------------------------------
 deploy_vnext() {
+  log_func_start
   log_section "Deploying vNext beta1"
 
   if is_app_running "$VNEXT_NAMESPACE"; then
     if [[ "$redeploy" == "false" ]]; then
-      echo "    vNext already deployed — skipping."
+      log_step "vNext already deployed"
+      log_skipped
+      log_func_end 0
       return
     fi
   fi
@@ -57,7 +60,7 @@ deploy_vnext() {
   local ready_msg
   if ready_msg=$(vnext_wait_until_ready "$GAZELLE_DOMAIN" "${VNEXT_READY_TIMEOUT:-300}"); then
     log_ok
-    log_with_verbose_check "$debug" "$DEBUG" "$ready_msg"
+    log_debug "$ready_msg"
   else
     log_warn "vNext isn't serving participants yet ($ready_msg). Payments may fail until it is."
   fi

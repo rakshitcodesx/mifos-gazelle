@@ -271,6 +271,7 @@ print_deployment_end_message() {
 # Example: delete_apps _ "mifosx vnext"
 #------------------------------------------------------------
 delete_apps() {
+  log_func_start "$*"
   local appsToDelete="$1"
 
   log_section "Removing applications"
@@ -318,6 +319,7 @@ delete_apps() {
   done
 
   print_cleanup_end_message
+  log_func_end 0
 }
 
 #------------------------------------------------------------
@@ -326,11 +328,12 @@ delete_apps() {
 # Example: deploy_apps _ "vnext mifosx" true
 #------------------------------------------------------------
 deploy_apps() {
+  log_func_start "$*"
   local appsToDeploy="$1"
   local redeploy="${2:-false}"
   local data_gen_failed=false
 
-  log_with_verbose_check "$debug" "$DEBUG" "Apps to deploy: $appsToDeploy (redeploy=$redeploy)"
+  log_debug "Apps to deploy: $appsToDeploy (redeploy=$redeploy)"
 
   # Ensure infra is up before any DPG deployment. The idempotency guard inside
   # deploy_infrastructure makes this a no-op if infra is already running.
@@ -371,7 +374,7 @@ deploy_apps() {
           log_error "Payment Hub namespace not found. Deploy paymenthub first: ./run.sh -a paymenthub"
           exit 1
         fi
-        log_with_verbose_check "$debug" "$DEBUG" "MASTERCARD_CBS_HOME=$MASTERCARD_CBS_HOME"
+        log_debug "MASTERCARD_CBS_HOME=$MASTERCARD_CBS_HOME"
         deploy_mastercard
         ;;
       "openg2p")
@@ -391,4 +394,5 @@ deploy_apps() {
 
   save_applied_domain
   print_deployment_end_message "$data_gen_failed"
+  log_func_end 0
 }

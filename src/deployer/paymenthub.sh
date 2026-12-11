@@ -16,11 +16,14 @@
 #              via Helm then hands app-layer components to the Java operator.
 #------------------------------------------------------------------------------
 deploy_ph(){
+  log_func_start
   log_section "Deploying Payment Hub EE"
 
   if is_app_running "$PH_NAMESPACE"; then
     if [[ "$redeploy" == "false" ]]; then
-      echo "    Payment Hub EE already deployed — skipping."
+      log_step "Payment Hub EE already deployed"
+      log_skipped
+      log_func_end 0
       return 0
     fi
   fi
@@ -130,7 +133,7 @@ cleanup_phee_cluster_rbac() {
     return 0
   fi
 
-  log_with_verbose_check "$debug" "$DEBUG" "Removing stale PaymentHub cluster RBAC from previous Helm release"
+  log_debug "Removing stale PaymentHub cluster RBAC from previous Helm release"
   while IFS= read -r line; do
     [ -z "$line" ] && continue
     local kind name
@@ -161,7 +164,7 @@ deploy_ph_infra_helm() {
   fi
 
   log_step "Helm install ($PH_INFRA_RELEASE_NAME)"
-  log_with_verbose_check "$debug" "$DEBUG" "→ ${helm_cmd[*]}"
+  log_debug "→ ${helm_cmd[*]}"
 
   local install_exit_code output
   if [ "$debug" = true ]; then
@@ -310,7 +313,7 @@ wait_for_phee_crs_ready() {
     reconciled=$(echo "$cr_output" | grep -c ':true\|:false')
     not_ready=$(echo "$cr_output" | grep ':false' | cut -d: -f1 | tr '\n' ',' | sed 's/,$//')
 
-    log_with_verbose_check "$debug" "$DEBUG" "CRs reconciled: $reconciled/$total (${elapsed}s elapsed)"
+    log_debug "CRs reconciled: $reconciled/$total (${elapsed}s elapsed)"
 
     if [ "$total" -gt 0 ] && [ "$reconciled" -eq "$total" ] && [ -z "$not_ready" ]; then
       log_ok
@@ -318,7 +321,7 @@ wait_for_phee_crs_ready() {
     fi
 
     if [ -n "$not_ready" ]; then
-      log_with_verbose_check "$debug" "$DEBUG" "CRs not ready: $not_ready"
+      log_debug "CRs not ready: $not_ready"
     fi
     sleep "$interval"
     elapsed=$((elapsed + interval))

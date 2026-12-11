@@ -376,9 +376,10 @@ cleanup_openspp() {
 }
 
 deploy_openspp() {
+    log_func_start
     log_section "Deploying OpenSPP"
     openspp_check_prerequisites
-    log_with_verbose_check "$debug" "$DEBUG" "Namespace: $OPENSPP_NAMESPACE  Release: $OPENSPP_RELEASE_NAME"
+    log_debug "Namespace: $OPENSPP_NAMESPACE  Release: $OPENSPP_RELEASE_NAME"
 
     # A redeploy drops the release and its volumes, so it goes after the checks above: a deploy that
     # cannot work should not have deleted the database first. Use -r false to upgrade in place.

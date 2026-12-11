@@ -38,7 +38,7 @@ check_sudo() {
     if [[ -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]; then
         log_error "Do not run as root directly (e.g. via 'sudo su -')."
         log_error "Run as your normal user with sudo: sudo ./setup-env.sh -e local -u \$USER"
-        echo  "       Environment artifacts must be owned by you, not root."
+        log_error "Environment artifacts must be owned by you, not root."
         exit 1
     fi
 }
